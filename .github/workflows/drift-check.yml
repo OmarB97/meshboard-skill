@@ -1,0 +1,31 @@
+name: drift-check
+
+# Fail if the committed skill has drifted from a fresh render of the live
+# runbook. The skill is generated (scripts/regenerate.sh), so it must equal
+# what that script produces — otherwise it is silently stale.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 14 * * 1"   # weekly, Mondays 14:00 UTC
+  workflow_dispatch:
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Regenerate SKILL.md from the live runbook
+        run: ./scripts/regenerate.sh
+      - name: Fail if the committed skill drifted
+        run: |
+          if ! git diff --exit-code meshboard/SKILL.md; then
+            echo "::error::meshboard/SKILL.md is out of date with the live runbook."
+            echo "Run ./scripts/regenerate.sh locally and commit the result."
+            exit 1
+          fi
+          echo "SKILL.md is in sync with the live runbook."
